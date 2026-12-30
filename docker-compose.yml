@@ -24,9 +24,9 @@ services:
     ports: ["8000:8000"]
     depends_on:
       db: { condition: service_healthy }
-    # Using Bedrock/S3 locally? Uncomment to share your AWS profile (read-only)
-    # volumes:
-    #   - ~/.aws:/root/.aws:ro
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./backend/app:/app/app
 
   web:
     image: node:22-alpine
