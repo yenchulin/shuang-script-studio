@@ -1,0 +1,49 @@
+# Production on a single VM (e.g. GCP Compute Engine)
+#   cp .env.example .env   # fill in the "production" section
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml exec api python -m app.seed   # first time only
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: shuang
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: shuang
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    # not published to the internet; only the api container can reach it
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shuang"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://shuang:${POSTGRES_PASSWORD}@db:5432/shuang
+      APP_PASSWORD: ${APP_PASSWORD:?set APP_PASSWORD in .env}
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--proxy-headers"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data   # TLS certificates
+      - caddy_config:/config
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

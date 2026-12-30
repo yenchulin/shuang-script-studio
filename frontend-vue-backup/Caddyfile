@@ -1,0 +1,22 @@
+# SITE_ADDRESS:
+#   studio.example.com  → automatic HTTPS (Let's Encrypt); DNS A record must point to this VM
+#   :80                 → plain HTTP by IP (testing only: the shared password travels unencrypted)
+{$SITE_ADDRESS::80} {
+	encode gzip
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
